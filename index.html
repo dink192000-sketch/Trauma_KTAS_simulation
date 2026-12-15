@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>다수사상자 KTAS 트리아지</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 전문기술석사 응급·외상간호 수업용 훈련 도구, 차분하고 정밀하게
+   IDEA 응급실 환자 현황판(tracking board): 구역별 병상 슬롯에 KTAS 색상 환자 토큰이 놓임
+   PICTURE 상단의 어두운 현황판. 학습자가 분류·배치할 때마다 토큰이 실시간으로 이동함
+   COLOUR 흰 바탕, 거의 검은 잉크, KTAS 표준 색(파랑·빨강·노랑·초록·흰색)이 유일한 색
+   TYPE IBM Plex Sans KR 700 + IBM Plex Sans KR, 수치는 IBM Plex Mono
+   LAYOUT 노트북: 제목·상황 좌측, 단계·시각 우측 → 현황판 전폭 → 환자 카드 3열. 휴대폰: 제목 → 현황판 2×2 → 카드 1열, 하단 고정 진행바 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1013);--ink:light-dark(#12161a,#eaeef2);--mute:light-dark(#59636e,#98a3ae);--line:light-dark(#dde2e7,#2a3239);--panel:light-dark(#f4f6f8,#161b21);--k1:#1f5fd6;--k2:#d4243b;--k3:#f2b600;--k4:#2b9a4a;--k5:#ffffff;--bd:#0e141a;--bdz:#162029;--bdl:#2d3a46;--bdi:#e7ecf1}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(22px,3.5vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.head{display:grid;gap:20px}
+@media(min-width:900px){.head{grid-template-columns:minmax(0,1fr) auto;align-items:end}}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;font-weight:700}
+.lede{margin:0;max-width:62ch}
+.note{margin:8px 0 0;color:var(--mute);font-size:13px}
+.steps{display:flex;gap:6px;list-style:none;margin:0 0 10px;padding:0;flex-wrap:wrap}
+.steps li{padding:6px 12px;border:1px solid var(--line);border-radius:4px;font-size:14px;color:var(--mute);white-space:nowrap}
+.steps li.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.steps li.done{color:var(--ink)}
+.clock{display:flex;gap:20px;font-size:14px;color:var(--mute)}
+.clock b{display:block;font:600 22px/1.2 "IBM Plex Mono",monospace;color:var(--ink)}
+.board{background:var(--bd);color:var(--bdi)}
+.qrow{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;min-height:44px}
+.qrow>span{font-size:14px;color:#9fb0bf;white-space:nowrap}
+.q{display:flex;gap:6px;flex-wrap:wrap}
+.bdg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:720px){.bdg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.zone{background:var(--bdz);border-radius:6px;padding:12px}
+.zone h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:15px;font-weight:700}
+.zone h3 small{font:500 14px "IBM Plex Mono",monospace;color:#9fb0bf}
+.zone h3 small.full{color:#ff8a98}
+.slots{display:grid;gap:6px}
+.slot{height:42px;border:1px dashed var(--bdl);border-radius:4px}
+.tok{height:42px;border-radius:4px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px;font:600 14px "IBM Plex Mono",monospace;color:#fff;background:#3a4753;white-space:nowrap}
+.q .tok{width:84px}
+.tok small{font:500 12px "IBM Plex Sans KR",sans-serif;opacity:.9}
+.tok.k1{background:var(--k1)}.tok.k2{background:var(--k2)}.tok.k3{background:var(--k3);color:#1b1400}.tok.k4{background:var(--k4)}.tok.k5{background:var(--k5);color:#12161a}
+.tok.pend{background:transparent;border:2px solid #f2b600;color:#f2b600}
+@media(prefers-reduced-motion:no-preference){.tok.pend{animation:pulse 1.4s ease-in-out infinite}}
+@keyframes pulse{50%{border-color:transparent}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#9fb0bf}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.card{border:1px solid var(--line);border-left:6px solid var(--kc);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.card.re{box-shadow:0 0 0 2px var(--k3)}
+.card.dim{opacity:.72}
+.ch{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pid{font:600 20px "IBM Plex Mono",monospace}
+.who{font-weight:500}
+.tag{margin-left:auto;background:var(--k3);color:#1b1400;font-size:13px;font-weight:700;padding:2px 8px;border-radius:3px}
+.card p{margin:0;font-size:15px}
+.card p b{display:inline-block;min-width:4.6em;color:var(--mute);font-weight:500}
+.vit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:4px;overflow:hidden;margin:4px 0}
+.vit div{background:var(--panel);padding:6px 8px}
+.vit .w2{grid-column:span 2}
+.vit dt{font-size:13px;color:var(--mute)}
+.vit dd{margin:0;font:600 15px "IBM Plex Mono",monospace;white-space:nowrap}
+.vit dd.ab{color:var(--k2)}
+.vit .w2 dd{font-family:"IBM Plex Sans KR",sans-serif;white-space:normal}
+.find{color:var(--ink)}
+.ctl{display:grid;grid-template-columns:3.6em minmax(0,1fr);align-items:center;gap:8px;margin-top:4px}
+.ctl>span{font-size:14px;color:var(--mute);line-height:1.2}
+.ctl small{display:block;font-size:12px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{font:inherit;font-size:14px;min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;cursor:pointer;padding:0 10px}
+.seg.k button{width:44px;font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:16px}
+.seg button:hover:not(:disabled){border-color:var(--ink)}
+.seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--k1);outline-offset:2px}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg.k button.on.k1{background:var(--k1);border-color:var(--k1);color:#fff}
+.seg.k button.on.k2{background:var(--k2);border-color:var(--k2);color:#fff}
+.seg.k button.on.k3{background:var(--k3);border-color:var(--k3);color:#1b1400}
+.seg.k button.on.k4{background:var(--k4);border-color:var(--k4);color:#fff}
+.seg.k button.on.k5{background:#fff;border-color:#12161a;color:#12161a;box-shadow:inset 0 0 0 2px #12161a}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(5vw,16px) calc(12px + env(safe-area-inset-bottom,0px))}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.prog{font-size:15px}
+.prog em{font-style:normal;color:var(--mute);margin-left:8px;font-size:14px}
+.btn{font:inherit;font-weight:700;min-height:44px;padding:0 20px;border-radius:4px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+h2{font-size:26px;letter-spacing:-.01em;line-height:1.2;margin:0 0 14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:28px}
+.figs div{background:var(--bg);padding:14px 16px}
+.figs b{display:block;font:600 clamp(26px,3vw,34px)/1.1 "IBM Plex Mono",monospace}
+.figs span{font-size:14px;color:var(--mute)}
+.figs .bad b{color:var(--k2)}
+.dl{border-top:1px solid var(--line)}
+.dr{display:grid;grid-template-columns:5.5em 8.5em 9em minmax(0,1fr);gap:6px 16px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+@media(max-width:760px){.dr{grid-template-columns:5em minmax(0,1fr)}.dr .dw{grid-column:1/-1}.dr .dv{grid-column:2}}
+.dp b{font:600 18px "IBM Plex Mono",monospace;display:block}
+.dp small{color:var(--mute);font-size:13px}
+.dk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);white-space:nowrap}
+.chip{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:4px;font:600 16px "IBM Plex Mono",monospace;color:#fff}
+.chip.k1{background:var(--k1)}.chip.k2{background:var(--k2)}.chip.k3{background:var(--k3);color:#1b1400}.chip.k4{background:var(--k4)}.chip.k5{background:#fff;color:#12161a;box-shadow:inset 0 0 0 1px #12161a}
+.dv b{display:block;font-size:15px}
+.dv small{display:block;font-size:13px;color:var(--mute)}
+.v-under .dv b{color:var(--k2)}
+.v-over .dv b{color:var(--k1)}
+.v-alt .dv b{color:#a07800}
+.dw{margin:0;font-size:15px}
+.disc{margin-top:32px;display:grid;gap:24px}
+@media(min-width:900px){.disc{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+.disc ol{margin:0;padding-left:1.3em;display:grid;gap:10px}
+.ref{background:var(--panel);border-radius:6px;padding:16px;font-size:15px}
+.ref table{width:100%;border-collapse:collapse;font-size:14px}
+.ref td{padding:5px 4px;border-bottom:1px solid var(--line)}
+.ref td:last-child{text-align:right;white-space:nowrap;font-family:"IBM Plex Mono",monospace}
+.clsw{margin-top:36px}
+.clh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.clh span{font:600 16px "IBM Plex Mono",monospace;color:var(--mute)}
+.cst{color:var(--mute);font-size:14px;margin:0 0 12px}
+.cst.okm{color:var(--k4)}
+.cr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 11em;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+@media(max-width:640px){.cr{grid-template-columns:6.5em minmax(0,1fr)}.cr .cs{grid-column:2}}
+.cl b{font:600 16px "IBM Plex Mono",monospace;margin-right:6px}
+.cl small{color:var(--mute);font-size:13px}
+.cl .chip{width:24px;height:24px;font-size:13px;margin-left:4px;vertical-align:-4px}
+.sb{display:flex;height:30px;border-radius:4px;overflow:hidden;background:var(--panel)}
+.sb i{display:flex;align-items:center;justify-content:center;font:600 13px "IBM Plex Mono",monospace;font-style:normal;color:#fff;white-space:nowrap;overflow:hidden}
+.sb .k3,.sb .k5{color:#12161a}.sb .k1{background:var(--k1)}.sb .k2{background:var(--k2)}.sb .k3{background:var(--k3)}.sb .k4{background:var(--k4)}.sb .k5{background:#fff;box-shadow:inset 0 0 0 1px #9aa5b1}
+.cs{font-size:14px;line-height:1.35}
+.cs em{font-style:normal;color:var(--k2)}
+.cs .pri{display:inline-block;margin-top:2px;background:var(--k3);color:#1b1400;font-size:12px;font-weight:700;padding:1px 6px;border-radius:3px}
+.tools{display:flex;gap:8px;margin-top:12px}
+.who-in{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.who-in label{display:grid;gap:2px;font-size:13px;color:var(--mute)}
+.who-in input{font:inherit;font-size:16px;width:9em;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.who-in input:focus-visible{outline:2px solid var(--k1);outline-offset:1px}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap head">
+    <div>
+      <h1>다수사상자 KTAS 트리아지</h1>
+      <p class="lede">석유화학단지 공장에서 폭발과 화재가 발생하여 사상자 8명이 15분 사이에 응급실에 도착하였다. 각 환자의 KTAS 등급을 판정하고 진료구역을 배치한다. 소생실은 2병상, 중증구역과 일반구역은 각 4병상이다.</p>
+      <p class="note">가상 사례이다. 기준 등급은 교육용 예시이며 기관 지침에 따라 달라질 수 있다.</p>
+    </div>
+    <div>
+      <ol class="steps" id="steps"></ol>
+      <div class="clock"><div>상황 시각<b id="simt">14:28</b></div><div>판정 소요<b id="el">00:00</b></div></div>
+      <div class="who-in"><label for="cls-code">분반 코드<input id="cls-code" autocomplete="off" placeholder="예: 2027-1"></label><label for="nick">이름(선택)<input id="nick" autocomplete="off" placeholder="익명"></label></div>
+      <div class="tools"><button class="btn ghost" id="clsbtn" type="button">학급 결과 보기</button></div>
+    </div>
+  </div>
+</header>
+
+<section class="band board" aria-label="응급실 환자 현황판">
+  <div class="wrap">
+    <div class="qrow"><span>분류 대기</span><div class="q" id="queue"></div></div>
+    <div class="bdg" id="zones"></div>
+    <div class="legend"><span><i style="background:var(--k1)"></i>1 소생</span><span><i style="background:var(--k2)"></i>2 긴급</span><span><i style="background:var(--k3)"></i>3 응급</span><span><i style="background:var(--k4)"></i>4 준응급</span><span><i style="background:#fff"></i>5 비응급</span><span><i style="border:2px solid #f2b600"></i>재평가 필요</span></div>
+  </div>
+</section>
+
+<main class="band"><div class="wrap" id="main"></div></main>
+
+<div class="bar"><div class="wrap"><div class="prog" id="prog"></div><div style="display:flex;gap:8px"><button class="btn ghost" id="reset" type="button">처음부터</button><button class="btn" id="next" type="button"></button></div></div></div>
+
+<script>
+{
+const Z={R:{n:'소생실',c:2},S:{n:'중증구역',c:4},G:{n:'일반구역',c:4},W:{n:'대기구역',c:0}};
+const P=[
+{id:'P1',who:'남 48세 · 생산동 작업자',mech:'폭발 지점 약 5m 거리에서 폭풍에 의해 약 3m 날아가 벽에 충돌함',cc:'구급대원 보고: 현장에서부터 의식 저하 지속',v:{bp:'86/52',hr:132,rr:30,sp:86,bt:'36.1',loc:'통증 반응 (GCS 7)',pain:'평가 불가'},find:'좌측 외이도 출혈, 복부 팽만, 좌측 호흡음 감소. 비재호흡마스크로 산소 15L/분 투여 중.',k:1,alt:[],z:['R'],why:'GCS 8 이하의 의식 저하와 쇼크 소견(수축기혈압 90mmHg 미만, 빈맥), 산소 투여 중 저산소증이 동반되어 1등급 기준에 해당한다. 폭발 손상의 1차 손상(고막 파열, 폐 손상)과 3차 손상(두부·복부 손상)을 함께 고려하여야 한다.'},
+{id:'P2',who:'여 31세 · 품질관리팀',mech:'폭발 지점 약 30m 거리에서 비산된 금속 파편에 좌측 상복부를 맞음',cc:'좌상복부 통증, 어지러움',v:{bp:'104/70',hr:116,rr:22,sp:96,bt:'36.4',loc:'명료',pain:'6/10'},find:'좌측 하부 늑골 압통. 피부가 창백하고 축축함. 모세혈관 재충전 시간 3초.',k:2,alt:[],z:['S'],why:'폭발에 의한 고위험 손상기전이며, 빈맥과 창백·발한은 출혈의 초기 징후이다. 혈압이 유지되더라도 2등급으로 분류하고 15분 이내에 재평가하여야 한다.',
+ re:{v:{bp:'82/50',hr:138,rr:28,sp:94,bt:'35.9',loc:'혼돈 (GCS 13)',pain:'8/10'},find:'복부 팽만 증가, 좌측 어깨 통증 호소(Kehr 징후 의심). 모세혈관 재충전 시간 4초 이상.',k:1,alt:[],z:['R'],why:'수축기혈압 90mmHg 미만, 빈맥 심화, 의식 변화가 나타나 출혈성 쇼크가 진행되고 있다. 1등급으로 상향하고 소생실로 이동하여 수혈과 외과적 지혈을 준비한다.'}},
+{id:'P3',who:'남 55세 · 사업장 자체 소방대원',mech:'화재 진압 중 밀폐 구역에서 약 10분간 연기에 노출됨',cc:'기침, 목 따가움',v:{bp:'142/88',hr:108,rr:24,sp:95,bt:'37.2',loc:'명료',pain:'4/10'},find:'쉰 목소리, 비강 내 그을음, 코털 그을림, 안면 1도 화상.',k:2,alt:[],z:['S'],why:'쉰 목소리, 비강 그을음, 밀폐 공간 노출은 흡입화상의 위험 신호이다. 현재 산소포화도는 유지되나 기도부종이 수 시간에 걸쳐 진행할 수 있으므로 2등급으로 분류한다. 일산화탄소 중독 시 맥박산소측정 수치가 실제보다 높게 나타날 수 있다.',
+ re:{v:{bp:'146/90',hr:114,rr:26,sp:93,bt:'37.3',loc:'명료',pain:'5/10'},find:'쉰 목소리 악화, 침 삼키기 어려움 호소. 협착음은 아직 청진되지 않음.',k:2,alt:[1],z:['S','R'],why:'기도부종이 진행하고 있으나 협착음과 중증 호흡곤란은 아직 없으므로 2등급을 유지할 수 있다. 1등급 상향도 허용 범위이다. 어느 경우든 조기 기관삽관 결정을 위해 의사에게 즉시 보고한다.'}},
+{id:'P4',who:'여 39세 · 설비보수팀',mech:'증기 배관 파열로 고온 증기에 노출됨',cc:'양측 하지와 우측 전완의 화상 통증',v:{bp:'128/78',hr:112,rr:22,sp:98,bt:'36.8',loc:'명료',pain:'9/10'},find:'양측 하지 전면과 우측 전완에 수포를 동반한 2도 화상. 9의 법칙으로 약 18% 추정.',k:2,alt:[3],z:['S'],why:'성인 2도 화상 약 18%로 수액 소생술이 필요하고 통증이 심하다. 화상 범위와 통증 정도를 고려하여 2등급으로 분류한다. 말초 부위 심한 통증 기준만 적용하면 3등급도 허용 범위이나, 화상 범위 재산정이 필요하다.'},
+{id:'P5',who:'남 62세 · 경비원',mech:'직접 손상 없음. 사업장 대피 중 증상 발생',cc:'가슴을 누르는 듯한 통증, 왼팔로 방사',v:{bp:'158/94',hr:98,rr:20,sp:95,bt:'36.6',loc:'명료',pain:'7/10'},find:'식은땀. 고혈압·당뇨 병력. 증상 시작 약 30분 전.',k:2,alt:[],z:['S'],why:'압박감, 방사통, 발한을 동반한 흉통으로 급성관상동맥증후군이 의심되어 2등급에 해당한다. 분류 후 10분 이내에 12유도 심전도를 시행하여야 한다. 외상 다수사상자 상황에서 비외상 응급환자가 누락되지 않도록 하여야 한다.'},
+{id:'P6',who:'남 27세 · 협력업체 직원',mech:'대피 중 계단에서 발을 헛디뎌 넘어짐',cc:'우측 발목 통증',v:{bp:'124/76',hr:88,rr:18,sp:99,bt:'36.5',loc:'명료',pain:'6/10'},find:'외측 복사뼈 부위 부종. 변형 없음. 체중부하 가능. 원위부 맥박 촉지됨.',k:4,alt:[],z:['G','W'],why:'말초 부위의 중등도 통증(4~7)이며 활력징후가 안정적이므로 4등급에 해당한다. 오타와 발목 규칙에 따라 영상검사 필요성을 판단한다.'},
+{id:'P7',who:'여 24세 · 사무동 직원',mech:'폭발음을 듣고 사무동에서 대피함. 직접 손상 없음',cc:'숨이 차고 손발이 저림, 가슴 답답함',v:{bp:'130/84',hr:118,rr:32,sp:99,bt:'36.7',loc:'명료, 울음',pain:'3/10'},find:'입 주위 저림, 손가락 경직. 대피 경로에 연기가 있었는지 정확히 기억하지 못함.',k:3,alt:[],z:['G'],why:'빈호흡과 빈맥을 동반한 호흡곤란을 호소한다. 산소포화도는 정상이나 유해가스 노출 가능성을 배제하기 전까지 과호흡증후군으로 단정하지 않고 3등급으로 분류한다.',
+ re:{v:{bp:'122/78',hr:92,rr:18,sp:99,bt:'36.7',loc:'명료, 안정됨',pain:'1/10'},find:'저림 소실. 기침, 눈 자극 등 노출 증상 없음.',k:4,alt:[3],z:['G','W'],why:'호흡수와 맥박이 정상화되고 저림이 소실되었다. 노출 증상이 없으므로 4등급으로 하향할 수 있으며, 3등급 유지도 허용 범위이다. 심리적 응급지원 연계를 고려한다.'}},
+{id:'P8',who:'남 35세 · 인근 사업장 직원',mech:'대피 중 넘어져 무릎을 긁힘',cc:'무릎 찰과상, 소독 요청',v:{bp:'126/80',hr:82,rr:16,sp:99,bt:'36.5',loc:'명료',pain:'2/10'},find:'우측 무릎 약 3×2cm 찰과상. 활동성 출혈 없음. 독립 보행.',k:5,alt:[4],z:['W','G'],why:'경미한 찰과상이며 활력징후가 정상이므로 5등급에 해당한다. 다수사상자 상황에서는 대기구역 또는 별도 경증 진료구역에 배치하여 중증 진료 공간을 확보한다.'}
+];
+const RE=P.filter(p=>p.re).map(p=>p.id);
+const QS=['소생실 2병상이 P1과 P2로 모두 찬 상태에서 P3에게 협착음이 나타난다면 어떤 인력과 공간을 재배치하겠는가?','폭발이라는 손상기전만을 근거로 모든 사상자를 2등급으로 분류하면 응급실 운영에 어떤 영향이 생기는가? 과대분류와 과소분류의 위험을 비교하여 논의하시오.','P5와 같이 외상 다수사상자 상황 속에서 발생한 비외상 응급환자를 누락하지 않기 위한 분류소 운영 전략은 무엇인가?','P7의 증상을 과호흡증후군으로 판단하기 전에 확인하여야 할 사항은 무엇인가?','소속 기관의 재난 대응 지침은 분류 간호사의 재평가 주기와 등급 변경 기록을 어떻게 규정하고 있는가?'];
+const $=id=>document.getElementById(id);
+/* 구글 Apps Script 웹 앱 주소를 따옴표 안에 붙여 넣는다 (배포 → 웹 앱 URL, /exec 로 끝남) */
+const SCRIPT_URL='https://script.google.com/macros/s/AKfycbxJG08vyMbVPdTuWFEqcVLifBsz8XN1SMgX90p1JtnBk2zgE3whvCtHo3CnWMI2_d4zkA/exec';
+let S,armed=false,CL=[],CLst='',SUB='',busy=false,poll=null;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let DEV=ls.get('ktas_dev');if(!DEV){DEV='d'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);ls.set('ktas_dev',DEV)}
+const qp=new URLSearchParams(location.search);
+const clsCode=()=>$('cls-code').value.trim().slice(0,40);
+const fresh=()=>({ph:1,a:{},b:{},t:{1:0,2:0},view:null});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okK=k=>Number.isInteger(k)&&k>=1&&k<=5;
+async function load(){
+ if(!SCRIPT_URL){CLst='결과 수집 주소가 설정되지 않았다. 시뮬레이션은 개인 학습용으로만 작동한다.';paintCls();return}
+ if(busy)return;busy=true;
+ try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),15000);
+  const r=await fetch(SCRIPT_URL+'?action=list&cls='+encodeURIComponent(clsCode()),{signal:ctl.signal});clearTimeout(tm);
+  const j=await r.json();CL=Array.isArray(j.rows)?j.rows.filter(x=>x&&typeof x==='object'):[];CLst='갱신 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · 15초마다 자동 갱신'}
+ catch(e){CLst='학급 결과를 불러오지 못하였다. 네트워크 상태를 확인한다.'}
+ busy=false;paintCls()}
+async function submit(){
+ if(!SCRIPT_URL){SUB='결과 수집 주소가 설정되지 않아 제출하지 않았다.';paintCls();return}
+ SUB='학급 결과에 제출하는 중이다.';paintCls();
+ const a={},b={};P.forEach(p=>a[p.id]=[S.a[p.id].k,S.a[p.id].z]);RE.forEach(id=>b[id]=[S.b[id].k,S.b[id].z]);
+ const body=JSON.stringify({id:DEV,cls:clsCode(),name:$('nick').value.trim().slice(0,40),a,b,t1:S.t[1],t2:S.t[2]});
+ try{const r=await fetch(SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body});const j=await r.json();SUB=j.ok?'ok':'제출하지 못하였다. 교수자에게 알린다.'}
+ catch(e){SUB='제출하지 못하였다. 네트워크 상태를 확인하고 아래 단추로 다시 제출한다.'}
+ paintCls();if(SUB==='ok')load()}
+function clsHtml(){
+ const items=P.map(p=>({id:p.id,st:'초기',ex:p,pick:r=>r.a&&r.a[p.id]})).concat(RE.map(id=>{const p=P.find(x=>x.id===id);return{id,st:'재평가',ex:p.re,pick:r=>r.b&&r.b[id]}}));
+ const n=CL.length;
+ const cc=clsCode();
+ let h=`<div class="clh"><h2>학급 판정 분포${cc?' · '+esc(cc):''}</h2><span>참여 ${n}명</span></div>`;
+ if(SUB)h+=`<p class="cst${SUB==='ok'?' okm':''}">${SUB==='ok'?'내 결과가 구글 시트에 제출되었다. 같은 기기에서 다시 수행하면 마지막 결과로 대체된다.':esc(SUB)+(S.ph===3&&SUB.startsWith('제출하지')?' <button class="btn ghost" id="resub" type="button">다시 제출</button>':'')}</p>`;
+ if(CLst)h+=`<p class="cst">${esc(CLst)}</p>`;
+ if(!n)return h+'<p class="cst">아직 제출된 결과가 없다. 학습자가 재평가까지 마치면 이곳에 등급별 분포가 나타난다.</p>';
+ let tot=0,agr=0,und=0,ia=0,it=0;
+ const rows=items.map(it2=>{const c=[0,0,0,0,0,0];let m=0,ok=0,un=0,zok=0;
+  CL.forEach(r=>{const v=it2.pick(r);if(!Array.isArray(v)||!okK(v[0]))return;m++;c[v[0]]++;const vd=verdict(v[0],it2.ex)[1];if(vd==='ok'||vd==='alt')ok++;if(vd==='under')un++;if(it2.ex.z.includes(v[1]))zok++});
+  tot+=m;agr+=ok;und+=un;if(it2.st==='초기'){ia+=ok;it+=m}
+  const pct=m?Math.round(ok/m*100):0;
+  const segs=[1,2,3,4,5].filter(k=>c[k]).map(k=>`<i class="k${k}" style="width:${c[k]/m*100}%" title="KTAS ${k}: ${c[k]}명">${c[k]/m>=.22?k+'등급 '+c[k]+'명':c[k]/m>=.08?c[k]:''}</i>`).join('');
+  return `<div class="cr"><div class="cl"><b>${it2.id}</b><small>${it2.st}</small><br><small>기준</small><span class="chip k${it2.ex.k}">${it2.ex.k}</span></div><div class="sb">${segs}</div><div class="cs">일치 ${pct}% · 배치 ${m?Math.round(zok/m*100):0}%${un?`<br><em>과소분류 ${un}명</em>`:''}${m&&pct<60?'<br><span class="pri">토론 우선</span>':''}</div></div>`}).join('');
+ const avgT=Math.round(CL.reduce((s,r)=>s+(Number.isFinite(r.t1)?r.t1:0),0)/n);
+ return h+`<div class="figs"><div><b>${it?Math.round(ia/it*100):0}%</b><span>초기 분류 일치(허용 포함)</span></div><div class="${und?'bad':''}"><b>${tot?Math.round(und/tot*100):0}%</b><span>과소분류 비율</span></div><div><b>${mmss(avgT)}</b><span>평균 초기 분류 소요</span></div></div>${rows}`}
+function paintCls(){const el=$('cls');if(el)el.innerHTML=clsHtml()}
+const map=()=>S.ph===1?S.a:S.b;
+const cur=id=>{const m=map();return m[id]||(m[id]={k:null,z:null})};
+const view=p=>S.ph>=2&&p.re?{v:p.re.v,find:p.re.find}:{v:p.v,find:p.find};
+const cnt=z=>Object.values(map()).filter(x=>x.z===z).length;
+const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const abn=(key,val)=>{if(key==='bp'){const s=+String(val).split('/')[0];return s<90||s>=160}if(key==='hr')return val>100||val<60;if(key==='rr')return val>24||val<10;if(key==='sp')return val<94;if(key==='bt')return +val>=38||+val<36;if(key==='loc')return !String(val).startsWith('명료');return false};
+const vit=v=>{const it=[['bp','혈압',v.bp],['hr','맥박',v.hr],['rr','호흡',v.rr],['sp','SpO₂',v.sp+'%'],['bt','체온',v.bt+'℃'],['pain','통증',v.pain],['loc','의식',v.loc,1]];
+ return `<dl class="vit">${it.map(([k,l,x,w])=>`<div${w?' class="w2"':''}><dt>${l}</dt><dd class="${abn(k,k==='sp'?v.sp:k==='bt'?v.bt:x)?'ab':''}">${x}</dd></div>`).join('')}</dl>`};
+const tok=id=>{const s=cur(id);const pend=S.ph===2&&RE.includes(id)&&!s.k;return `<div class="tok ${pend?'pend':s.k?'k'+s.k:''}">${id}<small>${pend?'재평가':s.k?'KTAS '+s.k:'미분류'}</small></div>`};
+function board(){
+ const m=map();const ids=P.map(p=>p.id);
+ const q=ids.filter(id=>!cur(id).z);
+ $('queue').innerHTML=q.length?q.map(tok).join(''):'<span style="color:#9fb0bf;font-size:14px">없음</span>';
+ $('zones').innerHTML=Object.entries(Z).map(([z,o])=>{const here=ids.filter(id=>m[id]&&m[id].z===z);const n=o.c||Math.max(2,here.length);
+  const slots=here.map(tok).concat(Array(Math.max(0,n-here.length)).fill('<div class="slot"></div>'));
+  return `<div class="zone"><h3>${o.n}<small class="${o.c&&here.length>=o.c?'full':''}">${o.c?here.length+'/'+o.c:here.length+'명'}</small></h3><div class="slots">${slots.join('')}</div></div>`}).join('')}
+function card(p){
+ const s=cur(p.id),q=view(p),re=S.ph===2&&!!p.re,lock=S.ph===2&&!p.re;
+ return `<article class="card${re?' re':''}${lock?' dim':''}" style="--kc:${s.k?'var(--k'+s.k+')':'var(--line)'}">
+ <div class="ch"><span class="pid">${p.id}</span><span class="who">${p.who}</span>${re?'<span class="tag">재평가 · 14:48</span>':''}</div>
+ <p><b>손상기전</b>${p.mech}</p><p><b>주호소</b>${p.cc}</p>${vit(q.v)}<p class="find">${q.find}</p>
+ <div class="ctl"><span>KTAS${S.ph===2&&p.re?`<small>초기 ${S.a[p.id].k}</small>`:''}</span><div class="seg k">${[1,2,3,4,5].map(n=>`<button type="button" data-id="${p.id}" data-k="${n}" class="k${n}${s.k===n?' on':''}" aria-pressed="${s.k===n}" ${lock?'disabled':''}>${n}</button>`).join('')}</div></div>
+ <div class="ctl"><span>배치</span><div class="seg">${Object.keys(Z).map(z=>{const full=Z[z].c&&cnt(z)>=Z[z].c&&s.z!==z;return `<button type="button" data-id="${p.id}" data-z="${z}" class="${s.z===z?'on':''}" aria-pressed="${s.z===z}" ${full?'disabled':''}>${Z[z].n}</button>`}).join('')}</div></div>
+ </article>`}
+const verdict=(k,ex)=>k===ex.k?['정확','ok']:ex.alt.includes(k)?['허용 범위','alt']:k<ex.k?['과대분류','over']:['과소분류','under'];
+function debrief(){
+ const rows=P.map(p=>({id:p.id,st:'초기 분류',k:S.a[p.id].k,z:S.a[p.id].z,ex:p})).concat(RE.map(id=>{const p=P.find(x=>x.id===id);return{id,st:'재평가',k:S.b[id].k,z:S.b[id].z,ex:p.re}}));
+ const init=rows.slice(0,P.length),rr=rows.slice(P.length);
+ const vs=r=>verdict(r.k,r.ex)[1];
+ const ok=init.filter(r=>['ok','alt'].includes(vs(r))).length,under=rows.filter(r=>vs(r)==='under').length,over=rows.filter(r=>vs(r)==='over').length;
+ const rok=rr.filter(r=>['ok','alt'].includes(vs(r))).length,zok=rows.filter(r=>r.ex.z.includes(r.z)).length;
+ return `<h2>디브리핑</h2>
+ <div class="figs"><div><b>${ok}/${init.length}</b><span>초기 분류 일치(허용 포함)</span></div><div class="${under?'bad':''}"><b>${under}</b><span>과소분류</span></div><div><b>${over}</b><span>과대분류</span></div><div><b>${rok}/${rr.length}</b><span>재평가 일치</span></div><div><b>${zok}/${rows.length}</b><span>배치 적절</span></div><div><b>${mmss(S.t[1])}</b><span>초기 분류 소요</span></div></div>
+ <div class="dl">${rows.map(r=>{const [vt,vc]=verdict(r.k,r.ex);const zg=r.ex.z.includes(r.z);
+  return `<div class="dr v-${vc}"><div class="dp"><b>${r.id}</b><small>${r.st}</small></div>
+  <div class="dk"><span class="chip k${r.k}">${r.k}</span>학습자<span class="chip k${r.ex.k}">${r.ex.k}</span>기준</div>
+  <div class="dv"><b>${vt}</b><small>배치 ${Z[r.z].n} · ${zg?'적절':'권장 '+r.ex.z.map(z=>Z[z].n).join(' 또는 ')}</small></div>
+  <p class="dw">${r.ex.why}</p></div>`}).join('')}</div>
+ <section class="clsw" id="cls"></section>
+ <div class="disc"><div><h2>토론 질문</h2><ol>${QS.map(q=>`<li>${q}</li>`).join('')}</ol></div>
+ <div class="ref"><h2 style="font-size:20px">KTAS 등급별 재평가 주기</h2><table><tbody><tr><td>1등급 소생</td><td>지속 관찰</td></tr><tr><td>2등급 긴급</td><td>15분</td></tr><tr><td>3등급 응급</td><td>30분</td></tr><tr><td>4등급 준응급</td><td>60분</td></tr><tr><td>5등급 비응급</td><td>120분</td></tr></tbody></table>
+ <p style="margin:12px 0 0;color:var(--mute);font-size:14px">과소분류는 치료 지연으로 이어지므로 과대분류보다 위험도가 높다. 과대분류는 한정된 소생·중증 자원을 소모한다.</p></div></div>`}
+function render(){
+ const L=['초기 분류','재평가','디브리핑'];
+ $('steps').innerHTML=L.map((l,i)=>`<li class="${i+1===S.ph?'on':i+1<S.ph?'done':''}">${i+1} ${l}</li>`).join('');
+ $('simt').textContent=S.ph===1?'14:28':'14:48';
+ $('el').textContent=mmss(S.ph===1?S.t[1]:S.ph===2?S.t[2]:S.t[1]+S.t[2]);
+ board();
+ const m=$('main');
+ $('clsbtn').textContent=S.view==='class'?'시뮬레이션으로 돌아가기':'학급 결과 보기';
+ if(S.view==='class'){m.innerHTML='<section id="cls"></section>';paintCls()}
+ else if(S.ph===3){m.innerHTML=debrief();paintCls()}
+ else{const list=S.ph===2?P.filter(p=>p.re).concat(P.filter(p=>!p.re)):P;
+  m.innerHTML=(S.ph===2?'<h2>재평가: 도착 20분 후</h2><p style="margin:-6px 0 16px;color:var(--mute)">상태가 변한 환자 3명의 등급을 다시 판정한다. 모든 환자의 배치는 변경할 수 있다.</p>':'')+`<div class="cards">${list.map(card).join('')}</div>`}
+ const vals=Object.values(map());
+ if(S.ph===1){const nk=P.filter(p=>cur(p.id).k).length,nz=P.filter(p=>cur(p.id).z).length;$('prog').innerHTML=`분류 ${nk}/8 · 배치 ${nz}/8`;$('next').textContent='초기 분류 완료';$('next').disabled=!(nk===8&&nz===8)}
+ else if(S.ph===2){const nk=RE.filter(id=>cur(id).k).length,nz=P.filter(p=>cur(p.id).z).length;$('prog').innerHTML=`재평가 ${nk}/${RE.length} · 배치 ${nz}/8`;$('next').textContent='재평가 완료';$('next').disabled=!(nk===RE.length&&nz===8)}
+ else{$('prog').innerHTML='디브리핑<em>기준 등급과 근거를 확인하고 토론 질문으로 이어간다.</em>';$('next').textContent='다시 시작';$('next').disabled=false}
+ $('reset').textContent=armed?'한 번 더 누르면 초기화':'처음부터';
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.id!=='reset'&&armed){armed=false}
+ if(b.dataset.k){cur(b.dataset.id).k=+b.dataset.k;render();return}
+ if(b.dataset.z){const s=cur(b.dataset.id);s.z=s.z===b.dataset.z?null:b.dataset.z;render();return}
+ if(b.id==='next'){
+  if(S.ph===1){P.forEach(p=>{S.b[p.id]={k:p.re?null:S.a[p.id].k,z:S.a[p.id].z}});S.ph=2}
+  else if(S.ph===2){S.ph=3;S.view=null;submit()}
+  else{S=fresh();SUB=''}
+  render();document.querySelector('.board').scrollIntoView({behavior:'smooth'});return}
+ if(b.id==='resub'){submit();return}
+ if(b.id==='clsbtn'){S.view=S.view==='class'?null:'class';render();$('main').scrollIntoView({behavior:'smooth'});return}
+ if(b.id==='reset'){if(armed){S=fresh();SUB='';armed=false;render();window.scrollTo(0,0)}else{armed=true;render()}}
+});
+function tick(){if(S.ph<3){S.t[S.ph]++;$('el').textContent=mmss(S.t[S.ph])}}
+function syncPoll(){const on=S.view==='class'||S.ph===3;if(on&&!poll){load();poll=setInterval(load,15000)}else if(!on&&poll){clearInterval(poll);poll=null}}
+document.addEventListener('click',()=>setTimeout(syncPoll,0));
+['cls-code','nick'].forEach(id=>$(id).addEventListener('change',()=>{ls.set('ktas_'+id,$(id).value.trim());if(id==='cls-code'&&poll)load()}));
+function start(){S=fresh();$('cls-code').value=(qp.get('class')||ls.get('ktas_cls-code')||'').slice(0,40);$('nick').value=(ls.get('ktas_nick')||'').slice(0,40);render();setInterval(tick,1000)}
+start();
+}
+</script>
+</body>
+</html>
